@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% block breadcrumb %}<span>个人中心</span>{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-header-text">
+        <h1>个人中心</h1>
+        <p>管理你的基本资料、竞赛记录与荣誉。</p>
+    </div>
+    {% if session.is_admin %}
+    <div class="page-header-actions">
+        <a href="{{ url_for('admin_users') }}" class="btn btn-outline btn-sm">👥 成员管理</a>
+        <a href="{{ url_for('admin_approvals') }}" class="btn btn-outline btn-sm">📝 待审核</a>
+    </div>
+    {% endif %}
+</div>
+
+<div class="row g-4">
+    <!-- Left Column: Profile Card + Upgrade -->
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>基本信息</h5>
+                <button class="btn btn-outline btn-sm" onclick="openModal('editProfileModal')">✏️ 修改</button>
+            </div>
+            <div class="card-body">
+                <div class="d-flex align-center gap-3 mb-4">
+                    <div class="sidebar-avatar" style="width:52px; height:52px; font-size:18px;">{{ user.name[:1] }}</div>
+                    <div>
+                        <div class="fw-bold" style="font-size:16px;">
+                            {{ pending_update.name if pending_update else user.name }}
+                            {% if pending_update %}<span class="badge badge-warning" style="font-size:10px;">审核中</span>{% endif %}
+                        </div>
+                        <div class="text-muted text-sm">{{ user.major }} {{ user.grade }}</div>
+                    </div>
+                </div>
+                <table style="width:100%; font-size:13px;">
+                    <tr><td class="text-muted" style="padding:4px 0; width:80px;">学号</td><td class="fw-semibold">{{ user.student_id }}</td></tr>
+                    <tr><td class="text-muted" style="padding:4px 0;">班级</td><td class="fw-semibold">{{ user.class_name or '-' }}</td></tr>
+                    <tr><td class="text-muted" style="padding:4px 0;">手机</td><td class="fw-semibold">{{ user.phone or '-' }}</td></tr>
+                    <tr>
+                        <td class="text-muted" style="padding:4px 0;">权限</td>
+                        <td>
+                            {% if user.is_admin %}
+                            <span class="badge badge-dark">管理员</span>
+                            {% else %}
+                            <span class="badge badge-secondary">普通成员</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+
+        {% if not session.is_admin %}
+        <div class="card">
+            <div class="card-header">
+                <h5>🔒 权限提升</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted text-sm mb-3">输入管理员密钥即可获得完整管理权限。</p>
+                <form action="{{ url_for('upgrade') }}" method="POST">
+                    <div class="form-group mb-2">
+                        <input type="password" name="invite_code" class="form-control" placeholder="输入密钥" required>
+                    </div>
+                    <button type="submit" class="btn btn-dark btn-block">申请成为管理员</button>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Right Column: Competition Records -->
+    <div class="col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5>📤 登记竞赛记录</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" enctype="multipart/form-data">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">比赛名称</label>
+                            <input type="text" name="competition_name" class="form-control" placeholder="如：全国大学生电子设计竞赛" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">所获奖项</label>
+                            <input type="text" name="award" class="form-control" placeholder="如：省级一等奖" required>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">比赛日期</label>
+                            <input type="date" name="date" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">参赛类型</label>
+                            <div class="d-flex gap-2" style="padding-top:6px;" id="teamTypeRadios">
+                                <label>
+                                    <input type="radio" name="is_team" value="0" checked style="display:none;">
+                                    <div class="card team-card active" style="padding:8px 16px; cursor:pointer; text-align:center; font-size:13px;">👤 个人赛</div>
+                                </label>
+                                <label>
+                                    <input type="radio" name="is_team" value="1" style="display:none;">
+                                    <div class="card team-card" style="padding:8px 16px; cursor:pointer; text-align:center; font-size:13px;">👥 团队赛</div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group" id="teammates_div" style="display:none;">
+                        <label class="form-label">队友姓名（用逗号分隔）</label>
+                        <input type="text" name="teammates" class="form-control" placeholder="张三, 李四, 王五">
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label class="form-label">上传奖状（仅图片）</label>
+                            <input type="file" name="certificate" class="form-control" accept="image/*">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">上传备赛资料（ZIP）</label>
+                            <input type="file" name="materials" class="form-control" accept=".zip">
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary">提交记录</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Competition Records Table -->
+        <div class="card">
+            <div class="card-header">
+                <h5>📂 我的竞赛记录</h5>
+            </div>
+            {% if user.competitions %}
+            <div class="table-wrap" style="border:none; border-radius:0;">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>比赛名称</th>
+                            <th>奖项</th>
+                            <th>日期</th>
+                            <th>类型</th>
+                            <th class="text-end">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for c in user.competitions %}
+                        <tr>
+                            <td><div class="cell-name">{{ c.competition_name }}</div></td>
+                            <td><span class="badge badge-primary">{{ c.award }}</span></td>
+                            <td class="text-muted text-sm">{{ c.date.strftime('%Y/%m/%d') if c.date else '-' }}</td>
+                            <td>{% if c.is_team %}<span class="badge badge-secondary">团队</span>{% else %}<span class="badge badge-secondary">个人</span>{% endif %}</td>
+                            <td class="text-end">
+                                {% if c.certificate_path %}
+                                <a href="{{ url_for('static', filename=c.certificate_path) }}" target="_blank" class="btn btn-outline btn-sm">📸</a>
+                                {% endif %}
+                                {% if c.materials_path %}
+                                <a href="{{ url_for('static', filename=c.materials_path) }}" download class="btn btn-outline btn-sm">📦</a>
+                                {% endif %}
+                                <a href="{{ url_for('edit_competition', record_id=c.id) }}" class="btn btn-outline btn-sm">✏️</a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="card-body">
+                <div class="empty-state">
+                    <div class="empty-state-icon">🏆</div>
+                    <h4>暂无竞赛记录</h4>
+                    <p>上方表单登记你的第一条竞赛荣誉吧。</p>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Edit Profile Modal -->
+<div class="modal-overlay" id="editProfileModal" style="display:none;">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>修改基本资料</h3>
+            <button class="modal-close" onclick="closeModal('editProfileModal')">✕</button>
+        </div>
+        <form action="{{ url_for('request_profile_update') }}" method="POST">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">姓名</label>
+                    <input type="text" name="name" class="form-control" value="{{ pending_update.name if pending_update else user.name }}" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">专业</label>
+                        <input type="text" name="major" class="form-control" value="{{ pending_update.major if pending_update else user.major }}">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">年级</label>
+                        <input type="text" name="grade" class="form-control" value="{{ pending_update.grade if pending_update else user.grade }}">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">班级</label>
+                    <input type="text" name="class_name" class="form-control" value="{{ pending_update.class_name if pending_update else user.class_name }}">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">手机号</label>
+                    <input type="text" name="phone" class="form-control" value="{{ pending_update.phone if pending_update else user.phone }}">
+                </div>
+                <p class="form-hint">提交后需管理员审核方可生效。</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('editProfileModal')">取消</button>
+                <button type="submit" class="btn btn-primary">提交审核</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openModal(id) { document.getElementById(id).style.display='flex'; document.body.style.overflow='hidden'; }
+function closeModal(id) { document.getElementById(id).style.display='none'; document.body.style.overflow=''; }
+document.querySelectorAll('.modal-overlay').forEach(el => {
+    el.addEventListener('click', e => { if(e.target===el) closeModal(el.id); });
+});
+document.querySelectorAll('input[name="is_team"]').forEach(function(r) {
+    r.addEventListener('change', function() {
+        document.getElementById('teammates_div').style.display = this.value === '1' ? '' : 'none';
+        var cards = document.querySelectorAll('.team-card');
+        cards.forEach(function(card) {
+            card.classList.remove('active');
+            card.style.border = '2px solid transparent';
+        });
+        var selectedCard = this.parentElement.querySelector('.team-card');
+        if (selectedCard) {
+            selectedCard.classList.add('active');
+            selectedCard.style.border = '2px solid var(--primary)';
+        }
+    });
+});
+document.querySelectorAll('.team-card').forEach(function(card) {
+    card.addEventListener('click', function() {
+        var radio = this.parentElement.querySelector('input[type="radio"]');
+        if (radio) {
+            radio.checked = true;
+            radio.dispatchEvent(new Event('change'));
+        }
+    });
+});
+</script>
+{% endblock %}

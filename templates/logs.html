@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block breadcrumb %}<span>业务管理</span><span>领用台账</span>{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-header-text">
+        <h1>领用台账</h1>
+        <p>{% if session.is_admin %}查看全社团所有物料操作记录{% else %}我所有的借用与消耗记录{% endif %}</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('my_returns') }}" class="btn btn-outline btn-sm">🔄 归还中心</a>
+    </div>
+</div>
+
+<div class="toolbar">
+    <form method="GET" action="{{ url_for('logs') }}" class="d-flex gap-2 flex-fill flex-wrap">
+        <div class="toolbar-search" style="flex:2;">
+            <span class="toolbar-search-icon">🔍</span>
+            <input type="text" name="q" value="{{ request.args.get('q', '') }}" class="form-control" placeholder="搜索物料名称或操作人" style="padding-left:34px;">
+        </div>
+        <select name="semester" class="form-select" style="width:180px;">
+            <option value="">全部学期</option>
+            {% for s in semesters %}
+            <option value="{{ s }}" {% if current_sem == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">筛选</button>
+        {% if request.args.get('q') or request.args.get('semester') %}
+        <a href="{{ url_for('logs') }}" class="btn btn-outline btn-sm">重置</a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>日期</th>
+                <th>学期</th>
+                {% if session.is_admin %}<th>操作人</th>{% endif %}
+                <th>物料</th>
+                <th>数量</th>
+                <th>类型</th>
+                <th>用途</th>
+                <th>状态</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for log in logs %}
+            <tr>
+                <td class="fw-semibold">{{ log.timestamp.strftime('%Y/%m/%d') }}</td>
+                <td class="text-muted text-sm">{{ log.semester_str }}</td>
+                {% if session.is_admin %}<td>{{ log.user.name }}</td>{% endif %}
+                <td>
+                    <div class="cell-name">{{ log.material.name }}</div>
+                    <div class="cell-sub">{{ log.material.category or '未分类' }}</div>
+                </td>
+                <td class="fw-semibold">{{ log.amount }} 件</td>
+                <td>
+                    {% if log.action_type == 'consume' %}
+                    <span class="badge badge-danger">消耗</span>
+                    {% else %}
+                    <span class="badge badge-warning">借用</span>
+                    {% endif %}
+                </td>
+                <td class="text-muted text-sm" style="max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ log.purpose or '-' }}</td>
+                <td>
+                    {% if log.status == 'pending' %}
+                    <span class="badge badge-warning">待归还</span>
+                    {% elif log.status == 'returned' %}
+                    <span class="badge badge-success">已归还</span>
+                    {% else %}
+                    <span class="badge badge-secondary">已消耗</span>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="{{ 8 if session.is_admin else 7 }}">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📋</div>
+                        <h4>暂无记录</h4>
+                        <p>{% if session.is_admin %}还没有任何领用记录。{% else %}你还没有任何领用或消耗记录。{% endif %}</p>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

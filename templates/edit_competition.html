@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="{{ url_for('profile') }}" class="text-decoration-none text-muted mb-3 d-inline-block fw-bold" style="font-size: 0.9rem;">⟨ 返回个人中心</a>
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="apple-card">
+            <h4 class="fw-bold mb-4 border-bottom pb-2">个人竞赛记录</h4>
+            <form method="POST" enctype="multipart/form-data">
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label text-muted">比赛名称</label>
+                        <input type="text" name="competition_name" class="form-control" value="{{ record.competition_name }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-muted">所获奖项</label>
+                        <input type="text" name="award" class="form-control" value="{{ record.award }}" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label text-muted">比赛日期</label>
+                        <input type="date" name="date" class="form-control" value="{{ record.date.strftime('%Y-%m-%d') if record.date else '' }}" required>
+                    </div>
+                    <div class="col-md-6 d-flex align-items-center">
+                        <div class="form-check form-check-inline mt-4">
+                            <input class="form-check-input" type="radio" name="is_team" value="0" id="solo" {% if not record.is_team %}checked{% endif %}>
+                            <label class="form-check-label" for="solo">个人赛</label>
+                        </div>
+                        <div class="form-check form-check-inline mt-4">
+                            <input class="form-check-input" type="radio" name="is_team" value="1" id="team" {% if record.is_team %}checked{% endif %}>
+                            <label class="form-check-label" for="team">团队赛</label>
+                        </div>
+                    </div>
+                    <div class="col-12" id="teammates_div" style="display: {% if record.is_team %}block{% else %}none{% endif %};">
+                        <label class="form-label text-muted">队友姓名 (用逗号分隔)</label>
+                        <input type="text" name="teammates" class="form-control" placeholder="张三, 李四" value="{{ record.teammates }}">
+                    </div>
+
+                    <div class="col-12 mt-4 p-3 bg-light rounded-3">
+                        <label class="form-label fw-bold mb-2">奖状照片管理</label>
+                        {% if record.certificate_path %}
+                            <div class="mb-3 d-flex align-items-center gap-3">
+                                <div><span class="badge bg-success px-2 py-1">当前已上传</span></div>
+                                <a href="{{ url_for('static', filename=record.certificate_path) }}" target="_blank" class="text-decoration-none btn btn-sm btn-outline-info" style="border-radius: 99px; font-size: 0.8rem;">📸 查看</a>
+
+                                <div class="form-check ms-auto mb-0">
+                                    <input class="form-check-input" type="checkbox" name="delete_certificate" value="1" id="delCert">
+                                    <label class="form-check-label text-danger fw-bold" for="delCert" style="font-size:0.9rem; cursor:pointer;">❌ 删除此奖状</label>
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="mb-3"><span class="badge bg-secondary px-2 py-1">当前未上传</span></div>
+                        {% endif %}
+                        <label class="form-label text-muted mt-2" style="font-size:0.85rem;">上传新文件以替换旧照片 (仅限图片格式)</label>
+                        <input type="file" name="certificate" class="form-control bg-white" accept="image/*">
+                    </div>
+
+                    <div class="col-12 mt-3 p-3 bg-light rounded-3">
+                        <label class="form-label fw-bold mb-2">备赛资料包管理</label>
+                        {% if record.materials_path %}
+                            <div class="mb-3 d-flex align-items-center gap-3">
+                                <div><span class="badge bg-success px-2 py-1">当前已上传</span></div>
+                                <a href="{{ url_for('static', filename=record.materials_path) }}" download class="text-decoration-none btn btn-sm btn-outline-success" style="border-radius: 99px; font-size: 0.8rem;">📦 下载查看</a>
+
+                                <div class="form-check ms-auto mb-0">
+                                    <input class="form-check-input" type="checkbox" name="delete_materials" value="1" id="delMat">
+                                    <label class="form-check-label text-danger fw-bold" for="delMat" style="font-size:0.9rem; cursor:pointer;">❌ 删除此资料</label>
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="mb-3"><span class="badge bg-secondary px-2 py-1">当前未上传</span></div>
+                        {% endif %}
+                        <label class="form-label text-muted mt-2" style="font-size:0.85rem;">上传新文件以替换旧资料 (仅限ZIP格式)</label>
+                        <input type="file" name="materials" class="form-control bg-white" accept=".zip">
+                    </div>
+                </div>
+
+                <div class="mt-5 text-end">
+                    <button type="submit" class="btn btn-primary-custom px-5 fs-6 shadow-sm">保存所有修改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.querySelectorAll('input[name="is_team"]').forEach((elem) => {
+    elem.addEventListener("change", function(event) {
+        document.getElementById('teammates_div').style.display = event.target.value === '1' ? 'block' : 'none';
+    });
+});
+</script>
+{% endblock %}

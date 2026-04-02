@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block breadcrumb %}<span>管理员</span><span>成员管理</span>{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-header-text">
+        <h1>成员管理</h1>
+        <p>管理社团所有成员，审核资料修改、重置密码。</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('admin_approvals') }}" class="btn btn-outline btn-sm">
+            📝 待审核
+            {% if pending_count > 0 %}
+            <span class="badge badge-danger" style="margin-left:4px;">{{ pending_count }}</span>
+            {% endif %}
+        </a>
+    </div>
+</div>
+
+<div class="toolbar">
+    <form method="GET" action="{{ url_for('admin_users') }}" class="d-flex gap-2 flex-fill">
+        <div class="toolbar-search" style="flex:2;">
+            <span class="toolbar-search-icon">🔍</span>
+            <input type="text" name="q" value="{{ q }}" class="form-control" placeholder="搜索姓名、学号、专业、年级" style="padding-left:34px;">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">搜索</button>
+        {% if q %}
+        <a href="{{ url_for('admin_users') }}" class="btn btn-outline btn-sm">重置</a>
+        {% endif %}
+    </form>
+</div>
+
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>成员信息</th>
+                <th>专业 / 年级 / 班级</th>
+                <th>手机号</th>
+                <th>权限</th>
+                <th class="text-end">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for u in users %}
+            <tr>
+                <td>
+                    <div class="d-flex align-center gap-2">
+                        <div class="sidebar-avatar" style="width:34px;height:34px;font-size:13px;">{{ u.name[:1] }}</div>
+                        <div>
+                            <div class="cell-name">{{ u.name }}</div>
+                            <div class="cell-sub">学号：{{ u.student_id }}</div>
+                        </div>
+                    </div>
+                </td>
+                <td class="text-muted text-sm">{{ u.major }} {{ u.grade }} {{ u.class_name }}</td>
+                <td>{{ u.phone or '-' }}</td>
+                <td>
+                    {% if u.is_admin %}
+                    <span class="badge badge-dark">管理员</span>
+                    {% else %}
+                    <span class="badge badge-secondary">成员</span>
+                    {% endif %}
+                </td>
+                <td class="text-end">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="showUserMeetings({{ u.id }}, '{{ u.name }}')">📝 参会记录</button>
+                    {% if not u.is_admin %}
+                    <form method="POST" action="{{ url_for('upgrade_to_admin', user_id=u.id) }}" class="d-inline" onsubmit="return confirm('确认提升该成员为管理员？');">
+                        <button type="submit" class="btn btn-outline btn-sm">设为管理员</button>
+                    </form>
+                    {% endif %}
+                    <form method="POST" action="{{ url_for('reset_password', user_id=u.id) }}" class="d-inline" onsubmit="return confirm('重置该用户密码为其学号？');">
+                        <button type="submit" class="btn btn-danger btn-sm">重置密码</button>
+                    </form>
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">👥</div>
+                        <h4>没有搜索到成员</h4>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}
+
+<div class="modal-overlay" id="userMeetingsModal" style="display:none;">
+    <div class="modal-box" style="max-width:600px;">
+        <div class="modal-header">
+            <h3 id="modalUserName">参会记录</h3>
+            <button class="modal-close" onclick="closeUserMeetingsModal()">✕</button>
+        </div>
+        <div class="modal-body" id="modalMeetingsBody">
+            <div class="text-center text-muted p-4">加载中...</div>
+        </div>
+    </div>
+</div>
+
+<script>
+function showUserMeetings(userId, userName) {
+    document.getElementById('modalUserName').textContent = userName + ' 的参会记录';
+    document.getElementById('userMeetingsModal').style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+
+    fetch('/api/user_meetings?user_id=' + userId)
+        .then(r => r.json())
+        .then(data => {
+            const body = document.getElementById('modalMeetingsBody');
+            if (data.length === 0) {
+                body.innerHTML = '<div class="text-center text-muted p-4">暂无参会记录</div>';
+            } else {
+                let html = '<div class="list-group">';
+                data.forEach(function(m) {
+                    html += '<a href="/meetings/' + m.id + '" class="list-group-item list-group-item-action">';
+                    html += '<div class="d-flex w-full justify-between align-items-center">';
+                    html += '<div>';
+                    html += '<div class="fw-500">' + m.title + '</div>';
+                    html += '<div class="text-muted text-sm">' + m.date + ' · ' + m.location + '</div>';
+                    html += '</div>';
+                    html += '<span class="badge badge-secondary">' + m.type_name + '</span>';
+                    html += '</div></a>';
+                });
+                html += '</div>';
+                body.innerHTML = html;
+            }
+        });
+}
+
+function closeUserMeetingsModal() {
+    document.getElementById('userMeetingsModal').style.display = 'none';
+    document.body.style.overflow = '';
+}
+
+document.getElementById('userMeetingsModal').addEventListener('click', function(e) {
+    if (e.target === this) closeUserMeetingsModal();
+});
+</script>

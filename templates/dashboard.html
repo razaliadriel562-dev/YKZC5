@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block breadcrumb %}<span>首页</span>{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-header-text">
+        <h1>欢迎回来，{{ session.name }}</h1>
+        <p>这是你今天的社团工作台，快速了解关键数据和入口。</p>
+    </div>
+</div>
+
+<!-- Stats Grid -->
+<div class="stats-grid">
+    <a href="{{ url_for('inventory') }}" class="stat-card">
+        <div class="stat-card-icon blue">📦</div>
+        <div class="stat-card-value">{{ total_items }}</div>
+        <div class="stat-card-label">库存总量</div>
+        <div class="stat-card-meta">共 {{ total_types }} 种物料</div>
+    </a>
+
+    <a href="{{ url_for('logs') }}" class="stat-card">
+        <div class="stat-card-icon green">📋</div>
+        <div class="stat-card-value">{{ total_logs }}</div>
+        <div class="stat-card-label">{% if session.is_admin %}全社团流水{% else %}我的流水{% endif %}</div>
+        <div class="stat-card-meta">累计领用 / 借用记录</div>
+    </a>
+
+    <a href="{{ url_for('my_returns') }}" class="stat-card">
+        <div class="stat-card-icon orange">🔄</div>
+        <div class="stat-card-value">{{ pending_returns }}</div>
+        <div class="stat-card-label">待归还项目</div>
+        <div class="stat-card-meta">当前借用中</div>
+    </a>
+
+    <a href="{{ url_for('meetings') }}" class="stat-card">
+        <div class="stat-card-icon purple">📝</div>
+        <div class="stat-card-value">{{ my_meetings_count }}</div>
+        <div class="stat-card-label">{% if session.is_admin %}全部会议{% else %}参会记录{% endif %}</div>
+        <div class="stat-card-meta">{% if session.is_admin %}管理所有会议{% else %}参与的会议{% endif %}</div>
+    </a>
+
+    {% if session.is_admin %}
+    <a href="{{ url_for('admin_users') }}" class="stat-card">
+        <div class="stat-card-icon red">👥</div>
+        <div class="stat-card-value">{{ member_count }}</div>
+        <div class="stat-card-label">社团成员</div>
+        <div class="stat-card-meta">{% if pending_approvals > 0 %}<span class="text-danger">{{ pending_approvals }} 条待审核</span>{% else %}全部处理完毕{% endif %}</div>
+    </a>
+    {% endif %}
+</div>
+
+<!-- Quick Actions -->
+<div class="card">
+    <div class="card-header">
+        <h5>快捷操作</h5>
+    </div>
+    <div class="card-body d-flex flex-wrap gap-2">
+        <a href="{{ url_for('inventory') }}" class="btn btn-primary">
+            📦 浏览物料库
+        </a>
+        <a href="{{ url_for('competitions') }}" class="btn btn-outline">
+            🏆 竞赛档案
+        </a>
+        <a href="{{ url_for('chat') }}" class="btn btn-outline">
+            💬 交流区
+        </a>
+        <a href="{{ url_for('profile') }}" class="btn btn-outline">
+            👤 个人中心
+        </a>
+        {% if session.is_admin %}
+        <a href="{{ url_for('admin_users') }}" class="btn btn-outline">
+            👥 成员管理
+        </a>
+        <a href="{{ url_for('admin_approvals') }}" class="btn btn-outline">
+            📝 待审核 {{ pending_approvals }}
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

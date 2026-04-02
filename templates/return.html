@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block breadcrumb %}<span>业务管理</span><span>归还中心</span>{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-header-text">
+        <h1>归还中心</h1>
+        <p>勾选你要归还的借用物品，一键确认归还。</p>
+    </div>
+</div>
+
+{% if grouped_logs %}
+<form action="{{ url_for('process_return') }}" method="POST">
+    <div class="d-flex justify-between align-center mb-4" style="gap:12px; flex-wrap:wrap;">
+        <p class="text-muted mb-0">共 <strong>{{ pending_count }}</strong> 件待归还物品</p>
+        <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-success">✅ 确认归还所选</button>
+            <a href="{{ url_for('logs') }}" class="btn btn-outline">返回台账</a>
+        </div>
+    </div>
+
+    {% for category, items in grouped_logs.items() %}
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5>📦 {{ category }}</h5>
+        </div>
+        <div class="card-body p-0">
+            <table class="table mb-0">
+                <thead>
+                    <tr>
+                        <th style="width:40px;"></th>
+                        <th>物料</th>
+                        <th>日期</th>
+                        <th>数量</th>
+                        <th>用途</th>
+                        <th>状态</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td>
+                            {% if item.status == 'pending' %}
+                            <input type="checkbox" name="return_ids" value="{{ item.id }}" class="form-check-input">
+                            {% endif %}
+                        </td>
+                        <td>
+                            <div class="cell-name">{{ item.material.name }}</div>
+                            <div class="cell-sub">{{ item.action_type == 'consume' and '消耗' or '借用' }}</div>
+                        </td>
+                        <td class="text-muted text-sm">{{ item.timestamp.strftime('%Y/%m/%d') }}</td>
+                        <td class="fw-semibold">{{ item.amount }} 件</td>
+                        <td class="text-muted text-sm" style="max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ item.purpose or '-' }}</td>
+                        <td>
+                            {% if item.status == 'pending' %}
+                            <span class="badge badge-warning">待归还</span>
+                            {% elif item.status == 'returned' %}
+                            <span class="badge badge-success">已归还</span>
+                            {% else %}
+                            <span class="badge badge-secondary">已消耗</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endfor %}
+</form>
+{% else %}
+<div class="card">
+    <div class="card-body">
+        <div class="empty-state">
+            <div class="empty-state-icon">🔄</div>
+            <h4>没有待归还物品</h4>
+            <p>太好了，你当前没有任何借用中的物品。</p>
+            <a href="{{ url_for('logs') }}" class="btn btn-outline mt-3">查看全部台账</a>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

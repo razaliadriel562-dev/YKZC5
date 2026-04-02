@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block breadcrumb %}<span>业务管理</span><span>竞赛档案</span>{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-header-text">
+        <h1>竞赛档案库</h1>
+        <p>记录并展示社团所有成员的竞赛成果与荣誉。</p>
+    </div>
+    <div class="page-header-actions">
+        <a href="{{ url_for('profile') }}" class="btn btn-primary btn-sm">+ 登记竞赛</a>
+    </div>
+</div>
+
+<div class="toolbar">
+    <div class="toolbar-search">
+        <span class="toolbar-search-icon">🔍</span>
+        <input type="text" id="searchComp" class="form-control" placeholder="搜索比赛名称或成员姓名" style="padding-left:34px;">
+    </div>
+    <select id="filterYear" class="form-select" style="width:140px;">
+        <option value="">全部年份</option>
+        <option value="2026">2026 年</option>
+        <option value="2025">2025 年</option>
+        <option value="2024">2024 年</option>
+    </select>
+</div>
+
+<div id="compList">
+    {% for comp in comps %}
+    <div class="comp-card"
+         data-name="{{ comp.name | lower }}"
+         data-members="{% for r in comp.records %}{{ r.user.name | lower }} {{ r.teammates | lower }}{% endfor %}"
+         data-date="{{ comp.date }}">
+        <div class="comp-card-header">
+            <h4>{{ comp.name }}</h4>
+            <div class="d-flex gap-2 align-center">
+                <span class="badge badge-secondary">{{ comp.records|length }} 人</span>
+                <span class="text-muted text-sm">收录于 {{ comp.date }}</span>
+            </div>
+        </div>
+        <div class="comp-card-body">
+            <div class="d-flex flex-wrap gap-2">
+                {% for r in comp.records %}
+                <div class="member-chip">
+                    <div>
+                        <div class="fw-semibold" style="font-size:13px;">{{ r.user.name }}</div>
+                        <div class="text-xs text-muted">{% if r.is_team %}团队{% else %}个人{% endif %}</div>
+                    </div>
+                    <span class="badge badge-primary">{{ r.award }}</span>
+                    <div class="d-flex gap-1">
+                        {% if r.certificate_path %}
+                        <a href="{{ url_for('static', filename=r.certificate_path) }}" target="_blank" class="btn btn-outline btn-sm" style="padding:3px 8px; font-size:11px;">📸</a>
+                        {% endif %}
+                        {% if r.materials_path %}
+                        <a href="{{ url_for('static', filename=r.materials_path) }}" download class="btn btn-outline btn-sm" style="padding:3px 8px; font-size:11px;">📦</a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="card">
+        <div class="card-body">
+            <div class="empty-state">
+                <div class="empty-state-icon">🏆</div>
+                <h4>暂无竞赛记录</h4>
+                <p>前往「个人中心」登记第一条竞赛记录吧。</p>
+                <a href="{{ url_for('profile') }}" class="btn btn-primary mt-3">去登记</a>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<script>
+(function() {
+    const searchInput = document.getElementById('searchComp');
+    const yearFilter = document.getElementById('filterYear');
+    const cards = document.querySelectorAll('.comp-card');
+
+    function filter() {
+        const term = (searchInput.value || '').toLowerCase().trim();
+        const year = yearFilter.value;
+        cards.forEach(card => {
+            const nameOk = card.dataset.name.includes(term);
+            const memberOk = card.dataset.members.includes(term);
+            const dateOk = !year || card.dataset.date.startsWith(year);
+            card.style.display = (nameOk && memberOk && dateOk) ? '' : 'none';
+        });
+    }
+    searchInput.addEventListener('input', filter);
+    yearFilter.addEventListener('change', filter);
+})();
+</script>
+{% endblock %}

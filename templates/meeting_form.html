@@ -1,0 +1,535 @@
+{% extends "base.html" %}
+
+{% block breadcrumb %} / <a href="{{ url_for('meetings') }}">会议记录</a> / <a href="{{ url_for('meetings_by_type', meeting_type=meeting_type) }}">{{ type_name }}</a> / {% if meeting %}编辑会议{% else %}新建会议{% endif %}{% endblock %}
+
+{% block content %}
+<div class="meeting-form-container">
+    <div class="form-header">
+        <h2><span class="page-icon">{{ type_icon }}</span> {% if meeting %}编辑会议{% else %}新建{{ type_name }}{% endif %}</h2>
+        <p class="text-muted">填写会议基本信息</p>
+    </div>
+
+    <form method="POST" enctype="multipart/form-data" class="meeting-form">
+        <div class="form-card">
+            <h3 class="form-section-title">基本信息</h3>
+
+            <div class="row g-3">
+                <div class="col-12">
+                    <label class="form-label">会议标题 <span class="required">*</span></label>
+                    <input type="text" name="title" class="form-control" value="{{ meeting.title if meeting else '' }}" required placeholder="请输入会议标题">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">会议日期 <span class="required">*</span></label>
+                    <input type="date" name="meeting_date" class="form-control" value="{{ meeting.meeting_date.strftime('%Y-%m-%d') if meeting else '' }}" required>
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">会议时间</label>
+                    <input type="text" name="meeting_time" class="form-control" value="{{ meeting.meeting_time if meeting else '' }}" placeholder="如：14:00-16:00">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">会议地点</label>
+                    <input type="text" name="location" class="form-control" value="{{ meeting.location if meeting else '' }}" placeholder="如：教学楼301">
+                </div>
+
+                {% if meeting_type in ['project', 'competition'] %}
+                <div class="col-md-4">
+                    <label class="form-label">项目/竞赛开始日期</label>
+                    <input type="date" name="start_date" class="form-control" value="{{ meeting.start_date.strftime('%Y-%m-%d') if meeting and meeting.start_date else '' }}">
+                </div>
+
+                <div class="col-md-4">
+                    <label class="form-label">项目/竞赛结束日期</label>
+                    <input type="date" name="end_date" class="form-control" value="{{ meeting.end_date.strftime('%Y-%m-%d') if meeting and meeting.end_date else '' }}">
+                </div>
+                {% endif %}
+
+                <div class="col-md-6">
+                    <label class="form-label">主讲人</label>
+                    <input type="text" name="host" id="host_input" class="form-control" value="{{ meeting.host if meeting else '' }}" placeholder="请输入或选择主讲人">
+                    <input type="hidden" name="host_selected" id="host_selected" value="">
+                    <div class="member-suggestions" id="host_suggestions"></div>
+                </div>
+
+                <div class="col-md-6">
+                    <label class="form-label">参会人员</label>
+                    <div class="participant-input-wrapper">
+                        <div class="selected-participants" id="selected_participants">
+                            {% if meeting and meeting.participants %}
+                                {% for p in meeting.participants.split(',') %}
+                                <span class="participant-chip">
+                                    {{ p.strip() }}
+                                    <button type="button" class="remove-participant" onclick="removeParticipant(this, '{{ p.strip() }}')">×</button>
+                                </span>
+                                {% endfor %}
+                            {% endif %}
+                        </div>
+                        <input type="text" id="participant_input" class="form-control" placeholder="输入姓名后按回车添加，或从列表选择">
+                        <input type="hidden" name="participants" id="participants_hidden" value="{{ meeting.participants if meeting else '' }}">
+                        <div class="member-suggestions" id="participant_suggestions"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-card">
+            <h3 class="form-section-title">会议内容</h3>
+            <div class="col-12">
+                <label class="form-label">会议记录</label>
+                <textarea name="content" class="form-control content-textarea" rows="8" placeholder="请详细记录会议内容...">{{ meeting.content if meeting else '' }}</textarea>
+            </div>
+        </div>
+
+        <div class="form-card">
+            <h3 class="form-section-title">附件资料</h3>
+            <p class="form-hint">支持上传jpg、png图片，以及pdf、ppt、docx等文档文件</p>
+
+            <div class="upload-area" id="upload_area">
+                <div class="upload-content">
+                    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+                    </svg>
+                    <p>拖拽文件到此处，或 <label for="file_input" class="upload-link">点击上传</label></p>
+                    <span class="upload-hint">支持多文件上传</span>
+                </div>
+                <input type="file" name="attachments" id="file_input" multiple accept=".jpg,.jpeg,.png,.gif,.pdf,.ppt,.pptx,.doc,.docx,.xls,.xlsx,.zip" style="display:none">
+            </div>
+
+            <div class="uploaded-files" id="uploaded_files">
+                {% if meeting and meeting.attachments %}
+                    {% for att in meeting.attachments %}
+                    <div class="uploaded-file" data-id="{{ att.id }}">
+                        <div class="file-icon">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                            </svg>
+                        </div>
+                        <span class="file-name">{{ att.file_name }}</span>
+                        <button type="button" class="btn-remove-file" onclick="removeExistingFile('{{ att.id }}')">×</button>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+            <div class="new-files" id="new_files"></div>
+        </div>
+
+        <div class="form-actions">
+            <a href="{{ url_for('meetings_by_type', meeting_type=meeting_type) }}" class="btn btn-outline-secondary">取消</a>
+            <button type="submit" class="btn btn-primary">
+                {% if meeting %}保存修改{% else %}创建会议{% endif %}
+            </button>
+        </div>
+    </form>
+</div>
+
+<style>
+.meeting-form-container {
+    max-width: 900px;
+}
+
+.form-header {
+    margin-bottom: 1.5rem;
+}
+
+.form-header h2 {
+    font-weight: 600;
+    color: #1a1a2e;
+}
+
+.page-icon {
+    margin-right: 0.5rem;
+}
+
+.form-card {
+    background: white;
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.25rem;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+}
+
+.form-section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    color: #1a1a2e;
+    margin-bottom: 1.25rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #f1f3f5;
+}
+
+.form-label {
+    font-weight: 500;
+    color: #495057;
+    margin-bottom: 0.5rem;
+}
+
+.required {
+    color: #dc3545;
+}
+
+.form-hint {
+    font-size: 0.85rem;
+    color: #adb5bd;
+    margin-bottom: 1rem;
+}
+
+.content-textarea {
+    resize: vertical;
+    min-height: 150px;
+}
+
+.participant-input-wrapper {
+    position: relative;
+}
+
+.selected-participants {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+
+.participant-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    background: #e9ecef;
+    padding: 0.35rem 0.6rem 0.35rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.875rem;
+}
+
+.remove-participant {
+    background: none;
+    border: none;
+    color: #6c757d;
+    cursor: pointer;
+    padding: 0;
+    font-size: 1.1rem;
+    line-height: 1;
+}
+
+.remove-participant:hover {
+    color: #dc3545;
+}
+
+.member-suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    max-height: 180px;
+    overflow-y: auto;
+    z-index: 100;
+    display: none;
+}
+
+.member-suggestions.active {
+    display: block;
+}
+
+.suggestion-item {
+    padding: 0.6rem 1rem;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.suggestion-item:hover {
+    background: #f8f9fa;
+}
+
+.suggestion-item .member-name {
+    font-weight: 500;
+    color: #212529;
+}
+
+.suggestion-item .member-info {
+    font-size: 0.8rem;
+    color: #adb5bd;
+}
+
+.upload-area {
+    border: 2px dashed #dee2e6;
+    border-radius: 12px;
+    padding: 2rem;
+    text-align: center;
+    transition: all 0.2s;
+    cursor: pointer;
+    margin-bottom: 1rem;
+}
+
+.upload-area:hover {
+    border-color: #667eea;
+    background: #f8f9ff;
+}
+
+.upload-area.dragover {
+    border-color: #667eea;
+    background: #f0f2ff;
+}
+
+.upload-content {
+    color: #adb5bd;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.upload-content p {
+    margin-bottom: 0.25rem;
+}
+
+.upload-content svg {
+    margin-bottom: 0.75rem;
+    opacity: 0.5;
+}
+
+.upload-content p {
+    margin-bottom: 0.25rem;
+}
+
+.upload-link {
+    color: #667eea;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.upload-link:hover {
+    text-decoration: underline;
+}
+
+.upload-hint {
+    font-size: 0.8rem;
+}
+
+.uploaded-files, .new-files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.uploaded-file, .new-file {
+    display: flex;
+    align-items: center;
+    padding: 0.6rem 1rem;
+    background: #f8f9fa;
+    border-radius: 8px;
+    gap: 0.6rem;
+}
+
+.file-icon {
+    color: #6c757d;
+}
+
+.file-name {
+    font-size: 0.875rem;
+    color: #495057;
+    max-width: 180px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.btn-remove-file {
+    background: none;
+    border: none;
+    color: #adb5bd;
+    cursor: pointer;
+    font-size: 1.2rem;
+    padding: 0;
+    line-height: 1;
+}
+
+.btn-remove-file:hover {
+    color: #dc3545;
+}
+
+.form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 1rem;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: none;
+    padding: 0.6rem 1.5rem;
+    border-radius: 8px;
+    font-weight: 500;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const participantInput = document.getElementById('participant_input');
+    const participantsHidden = document.getElementById('participants_hidden');
+    const participantSuggestions = document.getElementById('participant_suggestions');
+    const selectedParticipants = document.getElementById('selected_participants');
+    const hostInput = document.getElementById('host_input');
+    const hostSelected = document.getElementById('host_selected');
+    const hostSuggestions = document.getElementById('host_suggestions');
+
+    let participants = [];
+    {% if meeting and meeting.participants %}
+    participants = '{{ meeting.participants }}'.split(',').map(p => p.trim()).filter(p => p);
+    {% endif %}
+
+    function updateParticipantsHidden() {
+        participantsHidden.value = participants.join(', ');
+    }
+
+    function addParticipant(name) {
+        if (name && !participants.includes(name)) {
+            participants.push(name);
+            const chip = document.createElement('span');
+            chip.className = 'participant-chip';
+            chip.innerHTML = `${name}<button type="button" class="remove-participant" onclick="removeParticipant(this, '${name}')">×</button>`;
+            selectedParticipants.appendChild(chip);
+            updateParticipantsHidden();
+        }
+        participantInput.value = '';
+        participantSuggestions.classList.remove('active');
+    }
+
+    window.removeParticipant = function(btn, name) {
+        participants = participants.filter(p => p !== name);
+        btn.parentElement.remove();
+        updateParticipantsHidden();
+    };
+
+    participantInput.addEventListener('input', function() {
+        const val = this.value.trim();
+        if (val.length >= 1) {
+            fetch(`/api/search_members?q=${encodeURIComponent(val)}`)
+                .then(r => r.json())
+                .then(data => {
+                    participantSuggestions.innerHTML = '';
+                    if (data.length > 0) {
+                        data.forEach(member => {
+                            const item = document.createElement('div');
+                            item.className = 'suggestion-item';
+                            item.innerHTML = `<div class="member-name">${member.name}</div><div class="member-info">${member.major} ${member.grade}</div>`;
+                            item.onclick = () => addParticipant(member.name);
+                            participantSuggestions.appendChild(item);
+                        });
+                        participantSuggestions.classList.add('active');
+                    } else {
+                        participantSuggestions.classList.remove('active');
+                    }
+                });
+        } else {
+            participantSuggestions.classList.remove('active');
+        }
+    });
+
+    participantInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && this.value.trim()) {
+            e.preventDefault();
+            addParticipant(this.value.trim());
+        }
+    });
+
+    hostInput.addEventListener('input', function() {
+        const val = this.value.trim();
+        if (val.length >= 1) {
+            fetch(`/api/search_members?q=${encodeURIComponent(val)}`)
+                .then(r => r.json())
+                .then(data => {
+                    hostSuggestions.innerHTML = '';
+                    if (data.length > 0) {
+                        data.forEach(member => {
+                            const item = document.createElement('div');
+                            item.className = 'suggestion-item';
+                            item.innerHTML = `<div class="member-name">${member.name}</div><div class="member-info">${member.major} ${member.grade}</div>`;
+                            item.onclick = () => {
+                                hostInput.value = member.name;
+                                hostSelected.value = member.name;
+                                hostSuggestions.classList.remove('active');
+                            };
+                            hostSuggestions.appendChild(item);
+                        });
+                        hostSuggestions.classList.add('active');
+                    } else {
+                        hostSuggestions.classList.remove('active');
+                    }
+                });
+        } else {
+            hostSuggestions.classList.remove('active');
+        }
+    });
+
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.participant-input-wrapper')) {
+            participantSuggestions.classList.remove('active');
+        }
+        if (!e.target.closest('#host_input')) {
+            hostSuggestions.classList.remove('active');
+        }
+    });
+
+    const uploadArea = document.getElementById('upload_area');
+    const fileInput = document.getElementById('file_input');
+    const newFiles = document.getElementById('new_files');
+
+    uploadArea.addEventListener('click', () => fileInput.click());
+
+    uploadArea.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        uploadArea.classList.add('dragover');
+    });
+
+    uploadArea.addEventListener('dragleave', () => {
+        uploadArea.classList.remove('dragover');
+    });
+
+    uploadArea.addEventListener('drop', (e) => {
+        e.preventDefault();
+        uploadArea.classList.remove('dragover');
+        handleFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener('change', () => {
+        handleFiles(fileInput.files);
+    });
+
+    function handleFiles(files) {
+        Array.from(files).forEach(file => {
+            const div = document.createElement('div');
+            div.className = 'new-file';
+            div.innerHTML = `
+                <div class="file-icon">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+                    </svg>
+                </div>
+                <span class="file-name">${file.name}</span>
+                <button type="button" class="btn-remove-file" onclick="this.parentElement.remove()">×</button>
+            `;
+            newFiles.appendChild(div);
+        });
+    }
+
+    window.removeExistingFile = function(id) {
+        fetch(`/admin/meeting_attachment/${id}/delete`, { method: 'POST' })
+            .then(r => r.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    document.querySelector(`.uploaded-file[data-id="${id}"]`).remove();
+                }
+            });
+    };
+});
+</script>
+{% endblock %}

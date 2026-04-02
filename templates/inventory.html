@@ -1,0 +1,311 @@
+{% extends "base.html" %}
+{% block breadcrumb %}<span>业务管理</span><span>物料库</span>{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-header-text">
+        <h1>物料库</h1>
+        <p>管理所有物料库存，支持新增、批量导入、领用与归还。</p>
+    </div>
+    <div class="page-header-actions">
+        {% if session.is_admin %}
+        <button class="btn btn-outline btn-sm" onclick="openModal('addMaterialModal')">+ 新增物料</button>
+        <button class="btn btn-outline btn-sm" onclick="openModal('importModal')">📥 导入 Excel</button>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Filter Toolbar -->
+<div class="toolbar">
+    <div class="toolbar-search">
+        <span class="toolbar-search-icon">🔍</span>
+        <form method="GET" action="{{ url_for('inventory') }}" class="d-flex w-full gap-2">
+            <input type="text" name="q" value="{{ current_q }}" class="form-control" placeholder="搜索名称或分类" style="padding-left: 34px;">
+            <select name="category" class="form-select" style="width: 160px;">
+                <option value="">全部分类</option>
+                {% for c in categories %}
+                <option value="{{ c }}" {% if current_category == c %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-primary btn-sm">筛选</button>
+            {% if current_q or current_category %}
+            <a href="{{ url_for('inventory') }}" class="btn btn-outline btn-sm">重置</a>
+            {% endif %}
+        </form>
+    </div>
+</div>
+
+<!-- Material Table -->
+<div class="table-wrap">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>分类</th>
+                <th>物料名称</th>
+                <th>库存</th>
+                <th>状态</th>
+                <th class="text-end">操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for m in materials %}
+            <tr>
+                <td><span class="badge badge-secondary">{{ m.category or '未分类' }}</span></td>
+                <td>
+                    <div class="cell-name">{{ m.name }}</div>
+                </td>
+                <td>
+                    <span class="fw-semibold">{{ m.stock }}</span>
+                </td>
+                <td>
+                    {% if m.stock > 0 %}
+                    <span class="badge badge-success">有货</span>
+                    {% else %}
+                    <span class="badge badge-secondary">缺货</span>
+                    {% endif %}
+                </td>
+                <td class="text-end">
+                    <button class="btn btn-outline btn-sm" onclick="searchMaterialImage({{ m.id }}, '{{ m.name }}')" title="搜索图片">🔍 图片</button>
+                    {% if m.stock > 0 %}
+                    <button class="btn btn-primary btn-sm" onclick="openClaimModal({{ m.id }}, '{{ m.name }}', {{ m.stock }})">领用 / 借用</button>
+                    {% endif %}
+                    {% if session.is_admin %}
+                    <button class="btn btn-outline btn-sm" onclick="openEditModal({{ m.id }}, '{{ m.name }}', '{{ m.category or '' }}', {{ m.stock }})">编辑</button>
+                    <form method="POST" action="{{ url_for('delete_material', material_id=m.id) }}" class="d-inline" onsubmit="return confirm('确认删除该物料？');">
+                        <button type="submit" class="btn btn-danger btn-sm">删除</button>
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% else %}
+            <tr>
+                <td colspan="5">
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📦</div>
+                        <h4>暂无物料数据</h4>
+                        <p>{% if session.is_admin %}点击右上角「新增物料」或「导入 Excel」添加第一条数据。{% else %}管理员尚未添加任何物料。{% endif %}</p>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Modals -->
+{% if session.is_admin %}
+<!-- Add Material Modal -->
+<div class="modal-overlay" id="addMaterialModal" style="display:none;">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>新增物料</h3>
+            <button class="modal-close" onclick="closeModal('addMaterialModal')">✕</button>
+        </div>
+        <form method="POST" action="{{ url_for('create_material') }}">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">物料名称 <span class="required">*</span></label>
+                    <input type="text" name="name" class="form-control" placeholder="例如：Arduino Uno 开发板" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">分类</label>
+                        <input type="text" name="category" class="form-control" placeholder="例如：电子元件">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">初始库存</label>
+                        <input type="number" name="stock" class="form-control" value="0" min="0">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('addMaterialModal')">取消</button>
+                <button type="submit" class="btn btn-primary">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Import Modal -->
+<div class="modal-overlay" id="importModal" style="display:none;">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>批量导入 Excel</h3>
+            <button class="modal-close" onclick="closeModal('importModal')">✕</button>
+        </div>
+        <form method="POST" action="{{ url_for('import_csv') }}" enctype="multipart/form-data">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">选择 Excel/CSV 文件</label>
+                    <input type="file" name="csv_file" class="form-control" accept=".xlsx,.xls,.csv" required>
+                </div>
+                <div class="form-hint">
+                    支持字段表头：<br>
+                    名称 / 耗材名称 / name — 必填<br>
+                    分类 / 耗材服务活动名称 / category — 选填，默认"未分类"<br>
+                    数量 / 库存 / stock — 选填，默认 0<br>
+                    同名同分类物料会自动合并库存。
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('importModal')">取消</button>
+                <button type="submit" class="btn btn-primary">开始导入</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Edit Material Modal -->
+<div class="modal-overlay" id="editMaterialModal" style="display:none;">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>编辑物料</h3>
+            <button class="modal-close" onclick="closeModal('editMaterialModal')">✕</button>
+        </div>
+        <form method="POST" id="editMaterialForm">
+            <div class="modal-body">
+                <input type="hidden" name="_method" value="PUT">
+                <div class="form-group">
+                    <label class="form-label">物料名称 <span class="required">*</span></label>
+                    <input type="text" name="name" id="editName" class="form-control" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">分类</label>
+                        <input type="text" name="category" id="editCategory" class="form-control">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">库存</label>
+                        <input type="number" name="stock" id="editStock" class="form-control" min="0">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('editMaterialModal')">取消</button>
+                <button type="submit" class="btn btn-primary">保存修改</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- Claim Modal -->
+<div class="modal-overlay" id="claimModal" style="display:none;">
+    <div class="modal-box">
+        <div class="modal-header">
+            <h3>领用 / 借用 — <span id="claimMaterialName"></span></h3>
+            <button class="modal-close" onclick="closeModal('claimModal')">✕</button>
+        </div>
+        <form method="POST" id="claimForm">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">操作类型</label>
+                    <div class="d-flex gap-2">
+                        <label class="flex-fill">
+                            <input type="radio" name="action_type" value="borrow" checked style="display:none;">
+                            <div class="card" style="padding:12px; cursor:pointer; text-align:center;" onclick="this.previousElementSibling.checked=true; this.closest('.d-flex').querySelectorAll('.card').forEach(c=>c.style.borderColor='var(--border)'); this.style.borderColor='var(--primary)'">
+                                🔄 借用<br><small class="text-muted">用完需归还库存</small>
+                            </div>
+                        </label>
+                        <label class="flex-fill">
+                            <input type="radio" name="action_type" value="consume" style="display:none;">
+                            <div class="card" style="padding:12px; cursor:pointer; text-align:center;" onclick="this.previousElementSibling.checked=true; this.closest('.d-flex').querySelectorAll('.card').forEach(c=>c.style.borderColor='var(--border)'); this.style.borderColor='var(--primary)'">
+                                🗑️ 消耗<br><small class="text-muted">一次性消耗，不归还</small>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">数量（最多 <span id="claimMaxStock"></span>）</label>
+                        <input type="number" name="amount" id="claimAmount" class="form-control" min="1" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">用途说明</label>
+                    <textarea name="purpose" class="form-control" rows="2" placeholder="简单说明使用场景或项目名称" required></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" onclick="closeModal('claimModal')">取消</button>
+                <button type="submit" class="btn btn-primary">确认提交</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Material Image Search Modal -->
+<div class="modal-overlay" id="imageSearchModal" style="display:none;">
+    <div class="modal-box" style="max-width:500px;">
+        <div class="modal-header">
+            <h3 id="imageSearchTitle">搜索物料图片</h3>
+            <button class="modal-close" onclick="closeImageSearchModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <p class="text-muted mb-3">点击下方链接在新窗口中搜索物料图片：</p>
+            <div class="d-grid gap-2">
+                <a id="taobaoSearchLink" href="#" target="_blank" class="btn btn-outline-primary">
+                    🛒 淘宝搜索
+                </a>
+                <a id="jlcSearchLink" href="#" target="_blank" class="btn btn-outline-success">
+                    🔧 嘉立创搜索
+                </a>
+                <a id="baiduSearchLink" href="#" target="_blank" class="btn btn-outline-secondary">
+                    🔍 百度图片搜索
+                </a>
+            </div>
+            <hr>
+            <p class="text-muted" style="font-size:12px;">提示：在外部网站找到合适图片后，可右键复制图片地址，然后联系管理员添加</p>
+        </div>
+    </div>
+</div>
+
+<script>
+function openModal(id) {
+    document.getElementById(id).style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+}
+function closeModal(id) {
+    document.getElementById(id).style.display = 'none';
+    document.body.style.overflow = '';
+}
+document.querySelectorAll('.modal-overlay').forEach(function(el) {
+    el.addEventListener('click', function(e) {
+        if (e.target === el) closeModal(el.id);
+    });
+});
+let claimTargetId = null;
+function openClaimModal(id, name, stock) {
+    claimTargetId = id;
+    document.getElementById('claimMaterialName').textContent = name;
+    document.getElementById('claimMaxStock').textContent = stock;
+    document.getElementById('claimAmount').max = stock;
+    document.getElementById('claimForm').action = '/claim/' + id;
+    openModal('claimModal');
+}
+function openEditModal(id, name, category, stock) {
+    document.getElementById('editName').value = name;
+    document.getElementById('editCategory').value = category;
+    document.getElementById('editStock').value = stock;
+    document.getElementById('editMaterialForm').action = '/admin/materials/' + id + '/update';
+    openModal('editMaterialModal');
+}
+let currentMaterialId = null;
+let currentMaterialName = null;
+function searchMaterialImage(materialId, materialName) {
+    currentMaterialId = materialId;
+    currentMaterialName = materialName;
+    document.getElementById('imageSearchTitle').textContent = '搜索: ' + materialName;
+
+    const encodedName = encodeURIComponent(materialName);
+    document.getElementById('taobaoSearchLink').href = 'https://s.taobao.com/search?q=' + encodedName;
+    document.getElementById('jlcSearchLink').href = 'https://www.sz-jlc.com/#/search?keyword=' + encodedName;
+    document.getElementById('baiduSearchLink').href = 'https://image.baidu.com/search/index?word=' + encodedName;
+
+    openModal('imageSearchModal');
+}
+function closeImageSearchModal() {
+    closeModal('imageSearchModal');
+}
+</script>
+{% endblock %}

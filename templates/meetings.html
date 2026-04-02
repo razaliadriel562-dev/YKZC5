@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+
+{% block breadcrumb %} / 会议记录{% endblock %}
+
+{% block content %}
+<div class="meetings-container">
+    <div class="page-header">
+        <h2><span class="page-icon">📝</span> 会议记录</h2>
+        <p class="text-muted">统一管理社团各类会议记录</p>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-md-4">
+            <a href="{{ url_for('meetings_by_type', meeting_type='activity') }}" class="meeting-type-card activity">
+                <div class="meeting-type-icon">🎪</div>
+                <div class="meeting-type-info">
+                    <h3>活动会议</h3>
+                    <p>社团例会照片、例会事件记录</p>
+                    {% if activity_count > 0 %}
+                    <span class="badge bg-light text-dark">{{ activity_count }} 条记录</span>
+                    {% else %}
+                    <span class="badge bg-light text-muted">暂无记录</span>
+                    {% endif %}
+                </div>
+                <div class="meeting-type-arrow">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 18l6-6-6-6"/>
+                    </svg>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-md-4">
+            <a href="{{ url_for('meetings_by_type', meeting_type='project') }}" class="meeting-type-card project">
+                <div class="meeting-type-icon">💼</div>
+                <div class="meeting-type-info">
+                    <h3>项目会议</h3>
+                    <p>项目讨论、会议决策记录</p>
+                    {% if project_count > 0 %}
+                    <span class="badge bg-light text-dark">{{ project_count }} 条记录</span>
+                    {% else %}
+                    <span class="badge bg-light text-muted">暂无记录</span>
+                    {% endif %}
+                </div>
+                <div class="meeting-type-arrow">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 18l6-6-6-6"/>
+                    </svg>
+                </div>
+            </a>
+        </div>
+
+        <div class="col-md-4">
+            <a href="{{ url_for('meetings_by_type', meeting_type='competition') }}" class="meeting-type-card competition">
+                <div class="meeting-type-icon">🏆</div>
+                <div class="meeting-type-info">
+                    <h3>竞赛会议</h3>
+                    <p>竞赛准备、经验分享会议</p>
+                    {% if competition_count > 0 %}
+                    <span class="badge bg-light text-dark">{{ competition_count }} 条记录</span>
+                    {% else %}
+                    <span class="badge bg-light text-muted">暂无记录</span>
+                    {% endif %}
+                </div>
+                <div class="meeting-type-arrow">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M9 18l6-6-6-6"/>
+                    </svg>
+                </div>
+            </a>
+        </div>
+    </div>
+</div>
+
+<style>
+.meetings-container {
+    max-width: 1200px;
+}
+
+.page-header {
+    margin-bottom: 2rem;
+}
+
+.page-header h2 {
+    font-weight: 600;
+    color: #1a1a2e;
+    margin-bottom: 0.5rem;
+}
+
+.page-icon {
+    margin-right: 0.5rem;
+}
+
+.text-muted {
+    color: #6c757d;
+    font-size: 0.95rem;
+}
+
+.meeting-type-card {
+    display: flex;
+    align-items: center;
+    padding: 1.5rem;
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    text-decoration: none;
+    color: inherit;
+    transition: all 0.3s ease;
+    height: 100%;
+    min-height: 140px;
+    border: 2px solid transparent;
+}
+
+.meeting-type-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    text-decoration: none;
+}
+
+.meeting-type-card.activity:hover {
+    border-color: #667eea;
+}
+
+.meeting-type-card.project:hover {
+    border-color: #11998e;
+}
+
+.meeting-type-card.competition:hover {
+    border-color: #f093fb;
+}
+
+.meeting-type-icon {
+    font-size: 2.5rem;
+    margin-right: 1.25rem;
+    flex-shrink: 0;
+}
+
+.meeting-type-info {
+    flex-grow: 1;
+}
+
+.meeting-type-info h3 {
+    font-size: 1.15rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+    color: #1a1a2e;
+}
+
+.meeting-type-info p {
+    font-size: 0.85rem;
+    color: #6c757d;
+    margin-bottom: 0.5rem;
+}
+
+.meeting-type-arrow {
+    color: #adb5bd;
+    flex-shrink: 0;
+    transition: transform 0.3s ease;
+}
+
+.meeting-type-card:hover .meeting-type-arrow {
+    transform: translateX(4px);
+    color: #495057;
+}
+
+.badge {
+    font-weight: 500;
+}
+</style>
+{% endblock %}

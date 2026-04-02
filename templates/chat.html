@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block breadcrumb %}<span>交流区</span>{% endblock %}
+{% block content %}
+
+<div class="page-header">
+    <div class="page-header-text">
+        <h1>交流大厅</h1>
+        <p>与社团成员实时沟通，所有消息对管理员可见。</p>
+    </div>
+</div>
+
+<div class="chat-shell">
+    <div class="chat-header">
+        <div class="sidebar-avatar" style="width:36px;height:36px;">Y</div>
+        <div class="chat-header-info">
+            <h4>社团交流大厅</h4>
+            <p>{{ member_count }} 位成员在线</p>
+        </div>
+    </div>
+    <div class="chat-msgs" id="chatBox"></div>
+    <div class="chat-input-area">
+        <input type="text" id="msgInput" class="form-control" placeholder="输入消息，按回车发送..." autocomplete="off">
+        <button class="btn btn-primary" id="sendBtn" onclick="sendMsg()">发送</button>
+    </div>
+</div>
+
+<span id="currentUserName" style="display:none;">{{ session.name }}</span>
+
+<script>
+var myName = document.getElementById('currentUserName').textContent.trim();
+
+function esc(s) {
+    return String(s)
+        .replace(/&/g,'&amp;')
+        .replace(/</g,'&lt;')
+        .replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;');
+}
+
+function renderMsg(m) {
+    var isMe = m.name === myName;
+    var cls = isMe ? 'chat-msg me' : 'chat-msg';
+    var ava = '<div class="chat-avatar">' + esc(isMe ? '我' : m.name).charAt(0) + '</div>';
+    var wrap = '<div class="chat-bubble-wrap"><div class="chat-name">' + esc(m.name) + ' · ' + m.time + '</div><div class="chat-bubble">' + esc(m.message) + '</div></div>';
+    return '<div class="' + cls + '">' + ava + wrap + '</div>';
+}
+
+function loadMsgs() {
+    fetch('/get_messages').then(function(r){return r.json();}).then(function(msgs){
+        var box = document.getElementById('chatBox');
+        var atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+        box.innerHTML = msgs.map(renderMsg).join('');
+        if(atBottom) box.scrollTop = box.scrollHeight;
+    });
+}
+
+function sendMsg() {
+    var inp = document.getElementById('msgInput');
+    var txt = inp.value.trim();
+    if(!txt) return;
+    fetch('/send_message',{
+        method:'POST',
+        headers:{'Content-Type':'application/x-www-form-urlencoded'},
+        body:'message='+encodeURIComponent(txt)
+    }).then(function(){
+        inp.value='';
+        loadMsgs();
+    });
+}
+
+document.getElementById('msgInput').addEventListener('keydown', function(e){
+    if(e.key==='Enter'){ e.preventDefault(); sendMsg(); }
+});
+
+document.addEventListener('DOMContentLoaded', function(){ loadMsgs(); });
+setInterval(loadMsgs, 3000);
+</script>
+{% endblock %}

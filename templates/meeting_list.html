@@ -1,0 +1,439 @@
+{% extends "base.html" %}
+
+{% block breadcrumb %} / <a href="{{ url_for('meetings') }}">会议记录</a> / {{ type_name }}{% endblock %}
+
+{% block content %}
+<div class="meeting-list-container">
+    <div class="page-header d-flex justify-content-between align-items-center">
+        <div>
+            <h2><span class="page-icon">{{ type_icon }}</span> {{ type_name }}</h2>
+            <p class="text-muted mb-0">共 <span id="total-count">{{ records|length }}</span> 条会议记录</p>
+        </div>
+        <div class="d-flex gap-2 align-items-center">
+            <div class="meeting-search-wrapper">
+                <input type="text" id="meeting-search" class="form-control" placeholder="搜索会议..." autocomplete="off">
+                <div class="search-suggestions" id="search-suggestions"></div>
+            </div>
+            {% if session.get('is_admin') %}
+            <a href="{{ url_for('meeting_create', meeting_type=meeting_type) }}" class="btn btn-primary">
+                <span>+ 新建会议</span>
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    {% if records %}
+    <div class="row g-4" id="meeting-cards">
+        {% for record in records %}
+        <div class="col-md-6 col-lg-4 meeting-card-item" data-title="{{ record.title }}" data-date="{{ record.meeting_date.strftime('%Y-%m-%d') }}" data-location="{{ record.location or '' }}" data-host="{{ record.host or '' }}">
+            <a href="{{ url_for('meeting_detail', meeting_id=record.id) }}" class="meeting-card" data-type="{{ record.meeting_type }}">
+                <div class="meeting-card-header">
+                    <span class="meeting-date-badge">
+                        {{ record.meeting_date.strftime('%m-%d') }}
+                    </span>
+                    <span class="meeting-year">{{ record.meeting_date.strftime('%Y') }}</span>
+                </div>
+                <div class="meeting-card-body">
+                    <h4 class="meeting-title">{{ record.title }}</h4>
+                    <div class="meeting-meta">
+                        <div class="meta-item">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+                            </svg>
+                            <span>{{ record.meeting_time or '时间未设置' }}</span>
+                        </div>
+                        <div class="meta-item">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+                            </svg>
+                            <span>{{ record.location or '地点未设置' }}</span>
+                        </div>
+                        <div class="meta-item">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
+                            </svg>
+                            <span>{{ record.host or '主讲人未设置' }}</span>
+                        </div>
+                        {% if record.start_date and record.end_date %}
+                        <div class="meta-item project-period">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>
+                            </svg>
+                            <span>{{ record.start_date.strftime('%Y/%m/%d') }} ~ {{ record.end_date.strftime('%Y/%m/%d') }}</span>
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% if record.start_date and record.end_date %}
+                    <div class="meeting-countdown countdown-active" id="countdown-{{ record.id }}" data-end="{{ record.end_date.strftime('%Y-%m-%d') }}">
+                        <span class="countdown-text">加载中...</span>
+                    </div>
+                    {% endif %}
+                    <p class="meeting-content-preview">{{ record.content[:80] + '...' if record.content and record.content|length > 80 else record.content or '暂无会议内容' }}</p>
+                </div>
+                <div class="meeting-card-footer">
+                    <div class="attachments-hint">
+                        {% if record.attachments|length > 0 %}
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                        </svg>
+                        <span>{{ record.attachments|length }} 个附件</span>
+                        {% endif %}
+                    </div>
+                    <span class="creator-name">{{ record.creator.name if record.creator else '未知' }}</span>
+                </div>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <div class="empty-icon">{{ type_icon }}</div>
+        <h4>暂无 {{ type_name }}</h4>
+        <p>还没有任何会议记录{% if session.get('is_admin') %}，点击右上角按钮新建{% endif %}</p>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.meeting-list-container {
+    max-width: 1200px;
+}
+
+.page-header h2 {
+    font-weight: 600;
+    color: #1a1a2e;
+}
+
+.page-icon {
+    margin-right: 0.5rem;
+}
+
+.meeting-card {
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+    cursor: pointer;
+    transition: all 0.3s ease;
+    overflow: hidden;
+    height: 100%;
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+
+.meeting-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.meeting-card-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 1rem 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+
+.meeting-card[data-type="activity"] .meeting-card-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.meeting-card[data-type="project"] .meeting-card-header {
+    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+}
+
+.meeting-card[data-type="competition"] .meeting-card-header {
+    background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.meeting-date-badge {
+    background: rgba(255, 255, 255, 0.2);
+    padding: 0.35rem 0.75rem;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 1.1rem;
+}
+
+.meeting-year {
+    font-size: 0.85rem;
+    opacity: 0.85;
+}
+
+.meeting-card-body {
+    padding: 1.25rem;
+}
+
+.meeting-title {
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #1a1a2e;
+    margin-bottom: 0.75rem;
+    line-height: 1.4;
+}
+
+.meeting-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    margin-bottom: 0.75rem;
+}
+
+.meta-item {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+.meta-item svg {
+    flex-shrink: 0;
+    opacity: 0.6;
+}
+
+.meeting-content-preview {
+    font-size: 0.875rem;
+    color: #495057;
+    line-height: 1.5;
+    margin-bottom: 0;
+}
+
+.meeting-card-footer {
+    padding: 0.75rem 1.25rem;
+    border-top: 1px solid #f1f3f5;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.8rem;
+    color: #adb5bd;
+}
+
+.attachments-hint {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+}
+
+.empty-icon {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+.empty-state h4 {
+    color: #495057;
+    margin-bottom: 0.5rem;
+}
+
+.empty-state p {
+    color: #adb5bd;
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border: none;
+    padding: 0.6rem 1.25rem;
+    border-radius: 8px;
+    font-weight: 500;
+    transition: all 0.3s ease;
+}
+
+.btn-primary:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.meeting-search-wrapper {
+    position: relative;
+}
+
+.meeting-search-wrapper input {
+    width: 240px;
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    border: 1px solid #dee2e6;
+    transition: all 0.2s;
+}
+
+.meeting-search-wrapper input:focus {
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    outline: none;
+}
+
+.search-suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    max-height: 280px;
+    overflow-y: auto;
+    z-index: 100;
+    display: none;
+    margin-top: 4px;
+}
+
+.search-suggestions.active {
+    display: block;
+}
+
+.suggestion-item {
+    padding: 0.75rem 1rem;
+    cursor: pointer;
+    border-bottom: 1px solid #f1f3f5;
+    transition: background 0.15s;
+}
+
+.suggestion-item:last-child {
+    border-bottom: none;
+}
+
+.suggestion-item:hover {
+    background: #f8f9fa;
+}
+
+.suggestion-item .suggestion-title {
+    font-weight: 500;
+    color: #212529;
+    margin-bottom: 0.25rem;
+}
+
+.suggestion-item .suggestion-meta {
+    font-size: 0.8rem;
+    color: #adb5bd;
+}
+
+.meeting-card-item.hidden {
+    display: none;
+}
+
+.no-results {
+    text-align: center;
+    padding: 3rem;
+    color: #adb5bd;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const searchInput = document.getElementById('meeting-search');
+    const suggestionsBox = document.getElementById('search-suggestions');
+    const cardsContainer = document.getElementById('meeting-cards');
+    const totalCount = document.getElementById('total-count');
+    const cardItems = document.querySelectorAll('.meeting-card-item');
+
+    const allCards = Array.from(cardItems);
+
+    searchInput.addEventListener('input', function() {
+        const query = this.value.trim().toLowerCase();
+
+        if (query.length === 0) {
+            suggestionsBox.classList.remove('active');
+            cardItems.forEach(card => card.classList.remove('hidden'));
+            totalCount.textContent = cardItems.length;
+            return;
+        }
+
+        const matchingCards = allCards.filter(card => {
+            const title = card.dataset.title.toLowerCase();
+            const date = card.dataset.date.toLowerCase();
+            const location = card.dataset.location.toLowerCase();
+            const host = card.dataset.host.toLowerCase();
+            return title.includes(query) || date.includes(query) || location.includes(query) || host.includes(query);
+        });
+
+        cardItems.forEach(card => card.classList.add('hidden'));
+        matchingCards.forEach(card => card.classList.remove('hidden'));
+        totalCount.textContent = matchingCards.length;
+
+        suggestionsBox.innerHTML = '';
+        if (query.length >= 1) {
+            const matches = allCards.filter(card => {
+                const title = card.dataset.title.toLowerCase();
+                return title.includes(query);
+            }).slice(0, 5);
+
+            matches.forEach(card => {
+                const div = document.createElement('div');
+                div.className = 'suggestion-item';
+                div.innerHTML = `
+                    <div class="suggestion-title">${card.dataset.title}</div>
+                    <div class="suggestion-meta">${card.dataset.date} · ${card.dataset.location || '未知地点'}</div>
+                `;
+                div.onclick = function() {
+                    cardItems.forEach(c => c.classList.add('hidden'));
+                    card.classList.remove('hidden');
+                    totalCount.textContent = '1';
+                    searchInput.value = card.dataset.title;
+                    suggestionsBox.classList.remove('active');
+                };
+                suggestionsBox.appendChild(div);
+            });
+
+            if (matches.length > 0) {
+                suggestionsBox.classList.add('active');
+            } else {
+                suggestionsBox.classList.remove('active');
+            }
+        }
+    });
+
+    searchInput.addEventListener('blur', function() {
+        setTimeout(() => suggestionsBox.classList.remove('active'), 200);
+    });
+
+    searchInput.addEventListener('focus', function() {
+        if (this.value.trim().length >= 1) {
+            suggestionsBox.classList.add('active');
+        }
+    });
+
+    function updateCountdowns() {
+        const countdowns = document.querySelectorAll('.meeting-countdown');
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        countdowns.forEach(function(countdown) {
+            const endDateStr = countdown.dataset.end;
+            if (!endDateStr) return;
+
+            const endDate = new Date(endDateStr);
+            endDate.setHours(0, 0, 0, 0);
+
+            const diffTime = endDate - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            const textSpan = countdown.querySelector('.countdown-text');
+            countdown.classList.remove('countdown-active', 'countdown-ending', 'countdown-ended');
+
+            if (diffDays < 0) {
+                countdown.classList.add('countdown-ended');
+                textSpan.textContent = '已结束';
+            } else if (diffDays <= 7) {
+                countdown.classList.add('countdown-ending');
+                textSpan.textContent = '剩余 ' + diffDays + ' 天';
+            } else {
+                countdown.classList.add('countdown-active');
+                textSpan.textContent = '剩余 ' + diffDays + ' 天';
+            }
+        });
+    }
+
+    updateCountdowns();
+    setInterval(updateCountdowns, 60000);
+});
+</script>
+{% endblock %}
